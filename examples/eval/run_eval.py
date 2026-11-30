@@ -215,6 +215,31 @@ def db_facts(db_path):
         conn.close()
 
 
+def require_embeddings(facts, root=None):
+    """Stop when a full (not keyword-only) build embedded fewer messages than it should.
+
+    embed_message() skips or fails quietly, so a model that did not load (no network on
+    the first download, a missing package) used to give a database with no embeddings.
+    The meaning-search rows then scored 0 and the run still ended 'successfully'."""
+    want, got = facts["messages_50_chars_or_more"], facts["embedded"]
+    if got >= want:
+        return
+    warning = ""
+    if root is not None:
+        for log in sorted(pathlib.Path(root, "logs").glob("*/*.log")):
+            for line in log.read_text(errors="replace").splitlines():
+                if "Embedding failed" in line:
+                    warning = f"\nFirst logged failure: {line.strip()}"
+                    break
+            if warning:
+                break
+    raise SystemExit(
+        f"Only {got} of {want} messages were embedded, so the meaning-search results would be "
+        "wrong. The embedding model probably did not load. Check the network (the first run "
+        "downloads about 80 MB) and that sentence-transformers is installed, then run again. "
+        "To skip meaning search on purpose, use --keyword-only." + warning)
+
+
 def run_script(root, name, *args):
     res = subprocess.run([sys.executable, str(root / "scripts" / name), *args], cwd=root,
                          capture_output=True, text=True, timeout=3600)
@@ -315,6 +340,9 @@ def main():
             facts_note = {"database": "built from examples/eval/sessions", "files": n_files,
                           "records_imported": imported}
         facts = db_facts(db_path)
+        if not args.db and not args.keyword_only:
+            # A given --db (your own history) is only partly embedded by design.
+            require_embeddings(facts, root)
         sem = config.get("semantic_search") or {}
         run_info = {
             **st, "keyword_only": args.keyword_only, "golden": _rel(golden), **facts_note,
