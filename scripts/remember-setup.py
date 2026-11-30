@@ -77,6 +77,30 @@ def ask(prompt, default=None):
         return raw if raw else default
     return input(f"  {prompt}: ").strip()
 
+def ask_path(prompt, default, is_file=False):
+    """Ask for a full path and keep asking until it is usable.
+
+    A path prompt used to accept any text, so typing 'yes' made a folder named
+    'yes' in the current directory and the setup crashed later, at the database
+    step. Catch that here, where the mistake is made."""
+    while True:
+        raw = ask(prompt, default)
+        if raw.lower() in ("y", "yes", "n", "no"):
+            print("  That is a yes/no answer, but this asks for a folder path.")
+            print("  Press Enter to use the default shown, or type a full path.")
+            continue
+        path = os.path.expanduser(raw)
+        if not os.path.isabs(path):
+            print(f"  '{raw}' is not a full path. Start it with / (or ~),")
+            print("  or press Enter to use the default shown.")
+            continue
+        if is_file and os.path.isdir(path):
+            print(f"  '{raw}' is a folder. The database has to be a file,")
+            print("  for example ending in claude_remembers.db.")
+            continue
+        return path
+
+
 def ask_yn(prompt, default="y"):
     sep()
     suffix = "[Y/n]" if default == "y" else "[y/N]"
@@ -243,15 +267,14 @@ def phase_projects():
 
         print("\n  This is the one folder everything lives in: the database, project")
         print("  folders, backups, and logs. Defaults to where you're running this from.")
-        root_path = ask("Root folder path", default_root)
+        root_path = ask_path("Root folder path", default_root)
         default_db = str(home / "claude_remembers-local" / "claude_remembers.db")
-        db_path = ask("Local database path (NOT in sync folder)", default_db)
+        db_path = ask_path("Local database path (NOT in sync folder)", default_db, is_file=True)
     else:
         default_root = str(home / "claude_remembers")
         print("\n  This is the one folder everything lives in: the database, project")
         print("  folders, backups, and logs. Defaults to where you're running this from.")
-        root_path = ask("Root folder path", default_root)
-        root_path = os.path.expanduser(root_path)
+        root_path = ask_path("Root folder path", default_root)
         db_path = os.path.join(root_path, "claude_remembers.db")
         info(f"Database will be at: {db_path}")
 
