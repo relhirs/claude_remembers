@@ -361,7 +361,7 @@ References are to function and constant names, so they stay right when lines mov
 | # | What happens | Code |
 |---|---|---|
 | 1 | Counts the characters. Under 15, nothing is searched | `SHORT_PROMPT_CHARS` and `retrieve()` in `scripts/retrieval.py` (the hook has its own check in `_run` in `hooks/user-prompt-submit.py`) |
-| 2 | Keeps words of 3 or more letters, drops stop words and repeats, at most 8 | `extract_keywords` and `keyword_breakdown` in `scripts/retrieval.py` |
+| 2 | Keeps words of 3 or more characters that include a letter, drops stop words and repeats, at most 8 | `extract_keywords` and `keyword_breakdown` in `scripts/retrieval.py` |
 | 3 | Full-text search: up to 3 from your project, up to 7 from everywhere, drops duplicates and anything weaker than −2.0, keeps 5 | `_keyword_candidates`, called in `retrieve()` |
 | 4 | The best result must beat 1.05 × ln(messages), or all keyword results are dropped | `_strength_gate`, applied in `retrieve()` |
 | 5 | In `on_miss` mode, decides whether keyword results look unreliable | `should_use_semantic`, called in `retrieve()` |
@@ -377,7 +377,7 @@ References are to function and constant names, so they stay right when lines mov
 
 1. **Long enough to search?** It counts the characters in your question. Under 15, nothing is searched and every later step shows as skipped. Both questions passed (59 and 66 characters). The number 15 is `SHORT_PROMPT_CHARS` and the check is in `retrieve()`, both in `scripts/retrieval.py`. The hook has its own check with the number written in, in `_run` in `hooks/user-prompt-submit.py`, which runs before it calls `retrieve()`.
 
-2. **Picked search words.** It lowercases the question and keeps words of 3 or more letters, dropping stop words and repeats, up to 8 words. In question 1 the second "species" is set aside as a repeat, and "its" is kept because it is not on the stop list, which is how it later matched noise. The word rules are `extract_keywords`, the stop list is `STOP_WORDS`, and the 8-word limit is `MAX_KEYWORDS`. The reasons shown next to each dropped word come from `keyword_breakdown`. The search text is built in `retrieve()`. All of these are in `scripts/retrieval.py`.
+2. **Picked search words.** It lowercases the question and keeps words of 3 or more characters that include a letter, dropping stop words and repeats, up to 8 words. In question 1 the second "species" is set aside as a repeat, and "its" is kept because it is not on the stop list, which is how it later matched noise. The word rules are `extract_keywords`, the stop list is `STOP_WORDS`, and the 8-word limit is `MAX_KEYWORDS`. The reasons shown next to each dropped word come from `keyword_breakdown`. The search text is built in `retrieve()`. All of these are in `scripts/retrieval.py`.
 
 3. **Keyword search.** SQLite's full-text search looks for any of the words. In a mapped folder it takes up to 3 results from your project and up to 7 from everywhere, removes duplicates and anything weaker than −2.0, and keeps at most 5. Question 1 found 8 possible matches and kept 4. Question 2 found none. See `_keyword_candidates` in `scripts/retrieval.py`: the two limits are its `LIMIT 3` and `LIMIT 7` queries, the weak-result floor is `FTS_RANK_FLOOR`, and the cap is `MAX_RESULTS`. It is called in `retrieve()`.
 

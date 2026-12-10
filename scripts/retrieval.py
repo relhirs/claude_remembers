@@ -125,13 +125,22 @@ Retrieval = namedtuple("Retrieval", "rows trace")
 # Keywords and formatting
 # ---------------------------------------------------------------------------
 
+def _words(prompt_text):
+    """The words keywords are picked from: runs of letters and digits, inner
+    hyphens kept. Digits stay in the word ("e2e", "oauth2") because the FTS
+    index stores such words whole. Plain numbers are left out.
+    """
+    runs = re.findall(r'[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?', prompt_text.lower())
+    return [w for w in runs if re.search(r'[a-z]', w)]
+
+
 def extract_keywords(prompt_text):
-    """Search keywords for a prompt: 3+ letter words minus stop-words, max 8.
+    """Search keywords for a prompt: 3+ character words minus stop-words, max 8.
 
     Pure function (no DB, no typo correction) so scripts/remember_baseline.py
     replays history through exactly the code the live hook runs.
     """
-    words = re.findall(r'[a-zA-Z](?:[a-zA-Z\-]*[a-zA-Z])?', prompt_text.lower())
+    words = _words(prompt_text)
     keywords = []
     for w in words:
         if len(w) < 3 or w.replace("-", "") in STOP_WORDS or w in STOP_WORDS or w in keywords:
@@ -144,7 +153,7 @@ def keyword_breakdown(prompt_text):
     """Same decisions as extract_keywords, with the reason for every word set
     aside: (kept, [(word, reason)]). Reasons: too_short, stop_word, repeat,
     over_cap. For explanations only; the search uses extract_keywords."""
-    words = re.findall(r'[a-zA-Z](?:[a-zA-Z\-]*[a-zA-Z])?', prompt_text.lower())
+    words = _words(prompt_text)
     kept, dropped = [], []
     for w in words:
         if len(w) < 3:
@@ -188,7 +197,7 @@ def _coverage(keywords, content):
     distinct = set(keywords)
     if not distinct:
         return None
-    present = set(re.findall(r'[a-z]+', (content or "").lower()))
+    present = set(re.findall(r'[a-z0-9]+', (content or "").lower()))
     covered = sum(1 for kw in distinct if all(part in present for part in kw.split("-")))
     return round(covered / len(distinct), 3)
 

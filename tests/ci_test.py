@@ -845,6 +845,13 @@ def test_retrieval_quality_fixes():
               hook.build_search_keywords("kubernetes frobnicator", str(db_path)) == ["kubernetes", "frobnicator"]
               and not hasattr(hook, "fuzzy_correct"))
 
+        # --- words that mix letters and digits stay whole ---
+        mixed = hook.extract_keywords("e2e oauth2 python3 2026 12-10 s3")
+        check("words with digits are kept whole; plain numbers and short words are not searched",
+              mixed == ["e2e", "oauth2", "python3"], f"got {mixed}")
+        share = hook.retrieve.__globals__["_coverage"](["e2e", "oauth2"], "the e2e run needs oauth2")
+        check("coverage counts words with digits", share == 1.0, f"got {share}")
+
         # --- ordering direction, current-session and machine-row exclusion ---
         conn = sqlite3.connect(":memory:")
         conn.execute("""CREATE TABLE transcripts (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT,
